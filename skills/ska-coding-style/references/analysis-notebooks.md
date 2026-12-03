@@ -10,9 +10,32 @@ what changes when generic Python is rewritten in team style.
 - `sot/skanb` — the team's analysis notebook repo, the source for everything here.
 - Conventions distilled in [../SKILL.md](../SKILL.md).
 
-## The header cell
+## Cell order at the top
 
-Every notebook opens the same way: imports grouped stdlib → third-party → Ska, then the
+1. **A markdown cell** describing the notebook: what it investigates and a summary of
+   what it found.
+2. **`%connect_info`** as the first code cell, on its own.
+3. **The imports cell** ([below](#the-imports-cell)).
+
+## The `%connect_info` cell
+
+When Claude creates a notebook, the first code cell (normally the second cell, right
+after the description) is just:
+
+```python
+%connect_info
+```
+
+Its output names the running kernel's connection file. With that file, Claude can run
+code in the user's live kernel (see [Live kernel](#live-kernel-re-running-cells-without-the-whole-notebook)).
+
+When Claude edits an existing notebook that has no `%connect_info` cell, it **asks the
+user once per notebook** whether to add one before the first code cell. If the user says
+no, Claude does not ask again and checks its work by running code outside the kernel.
+
+## The imports cell
+
+Every notebook's imports look the same: grouped stdlib → third-party → Ska, then the
 style, then the magic.
 
 ```python
@@ -57,6 +80,93 @@ These are notebook habits, not things to carry into a package:
   many figures.
 - Successive cells reassigning the same name (`att_err = att_err[...]`) is normal and fine
   here; it is not fine in a module.
+
+## Live kernel: re-running cells without the whole notebook
+
+Analysis notebooks are slow to re-run from the top: cheta fetches, kadi commands and
+mica archive reads all take time. In the user's kernel those results are already loaded.
+So when a `%connect_info` cell is present, Claude runs only the cell it changed in that
+kernel. This matters most for plot tweaks such as an axis scale, a marker line or a
+legend: these need only the plotting code, run on variables that already exist.
+
+### Finding the kernel
+
+Read the `%connect_info` cell's saved output from the `.ipynb`. It contains a line like
+`jupyter <app> --existing kernel-v39a7....json`. That file name is the connection file,
+found in `jupyter --runtime-dir`. The output is in the file only after the user has run
+the cell and saved the notebook. If it is not there, ask the user to do that.
+
+After connecting, confirm it is the right kernel by printing a variable the notebook
+defines, for example `print(time0, obsid)`. The runtime directory holds connection files
+for many old kernels, so never just pick the newest one.
+
+### Running code in it
+
+```python
+"""Run the code in file argv[1] in a live kernel. Print text output, save PNGs to argv[2]."""
+import base64
+import sys
+from pathlib import Path
+
+from jupyter_client import BlockingKernelClient, find_connection_file
+
+CONNECTION_FILE = "kernel-v39a7....json"  # From the %connect_info output
+
+out_dir = Path(sys.argv[2])
+kc = BlockingKernelClient()
+kc.load_connection_file(find_connection_file(CONNECTION_FILE))
+kc.start_channels()
+msg_id = kc.execute(Path(sys.argv[1]).read_text())
+n_png = 0
+while True:
+    msg = kc.get_iopub_msg(timeout=300)
+    if msg["parent_header"].get("msg_id") != msg_id:
+        continue
+    msg_type, content = msg["msg_type"], msg["content"]
+    if msg_type == "stream":
+        print(content["text"], end="")
+    elif msg_type in ("execute_result", "display_data"):
+        if "image/png" in content["data"]:
+            path = out_dir / f"kernel_out_{n_png}.png"
+            path.write_bytes(base64.b64decode(content["data"]["image/png"]))
+            print(f"[saved {path}]")
+            n_png += 1
+        else:
+            print(content["data"].get("text/plain", ""))
+    elif msg_type == "error":
+        print("\n".join(content["traceback"]))
+    elif msg_type == "status" and content["execution_state"] == "idle":
+        break
+kc.stop_channels()
+```
+
+Keep this script in the session scratchpad, not in the user's project. Write the code to
+run to a file and pass that file's path. Then open the saved PNG and look at the plot
+before telling the user it works.
+
+### Workflow for changing a cell
+
+1. Read the notebook file again first. The user may have edited or saved it since Claude
+   last looked.
+2. Try the change in the kernel. For a plot change, run just the plotting lines on the
+   existing variables and look at the PNG. Adjust until it is right.
+3. Write the final cell source into the notebook with the notebook editing tool.
+4. Run that exact final cell source in the kernel, so the kernel's variables match what
+   the notebook now says.
+5. Tell the user to re-run the cell to see the result. Output from Claude's kernel
+   connection goes only to Claude: the cell's displayed output does not change.
+
+### Gotchas
+
+- **The editor can overwrite Claude's edits to the file.** If the notebook is open in
+  VS Code or Jupyter and the user saves it, the editor writes its in-memory copy and drops
+  changes Claude made on disk. Re-read the file before every edit, and after each edit
+  check that earlier changes are still there.
+- **A kernel restart makes a new connection file.** If connecting fails or the variables
+  are missing, ask the user to re-run `%connect_info` and save.
+- **Code run in the kernel changes the user's state.** Running only the plotting lines is
+  harmless. Do not run cells that overwrite inputs the user set by hand, or that take a
+  long time, without saying so first.
 
 ## Worked example: generic Python → team style
 

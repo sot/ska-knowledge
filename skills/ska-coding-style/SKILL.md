@@ -188,8 +188,12 @@ Short domain names are fine and preferred over long descriptive ones: `dat`, `ok
 Read [references/self-code-review.md](references/self-code-review.md) — DRY, cast early,
 mask-then-column, ternary. It is short and it is the checklist reviewers actually apply.
 
-For notebook-specific conventions (header cell, `%matplotlib inline`, trailing semicolons)
-see [references/analysis-notebooks.md](references/analysis-notebooks.md).
+For notebook-specific conventions (cell order, `%matplotlib inline`, trailing semicolons)
+see [references/analysis-notebooks.md](references/analysis-notebooks.md). **Before
+creating or editing a notebook**, read its "Live kernel" section. A new notebook opens with
+a markdown description and summary, then `%connect_info` as the first code cell. For an
+existing notebook without one, ask once whether to add it. With it, re-run single cells in
+the user's kernel instead of the whole notebook.
 
 When the code is ready to propose, [ska-pull-requests](../ska-pull-requests/SKILL.md) covers
 the PR description itself — the `sot` template and the pytest transcript it expects.

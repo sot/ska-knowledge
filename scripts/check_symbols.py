@@ -64,6 +64,9 @@ CLAIMS = [
     ("cxotime", "secs2date"),
     ("cxotime", "CxoTimeLike"),
     ("astropy.table", "vstack"),
+    # ska-coding-style: live notebook kernel
+    ("jupyter_client", "BlockingKernelClient"),
+    ("jupyter_client", "find_connection_file"),
 ]
 
 # ska3-aca only: the monitor/trending family. Skipped unless running in ska3-aca.
