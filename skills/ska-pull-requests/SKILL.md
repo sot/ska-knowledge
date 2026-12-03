@@ -1,6 +1,6 @@
 ---
 name: ska-pull-requests
-description: How the ACA/SOT team writes a pull request description for a sot repo - the shared .github/pull_request_template.md, which sections to fill, keep or delete, and the pasted `git rev-parse HEAD` + `pytest` shell transcript that the Unit tests section expects as evidence. Use when opening a PR or drafting a PR body for kadi, cheta, chandra_aca, agasc, proseco, mica or any other sot repo.
+description: How the ACA/SOT team writes a pull request description for a sot repo - the shared .github/pull_request_template.md, which sections to fill, keep or delete, and the pasted `git rev-parse HEAD` + `pytest` shell transcript that the Unit tests section expects as evidence, plus the pre-commit autoupdate and skare3 template sync (ruff-base.toml, ruff GitHub workflows) to do on every new PR. Use when opening a PR or drafting a PR body for kadi, cheta, chandra_aca, agasc, proseco, mica or any other sot repo.
 ---
 
 # Pull request descriptions in sot repos
@@ -160,6 +160,30 @@ sibling branch is needed.
 Run the [self-code-review checklist](../ska-coding-style/references/self-code-review.md)
 over your own diff first — it is the step the team expects to have happened already, and
 it is what the reviewer will apply.
+
+### Refresh ruff tooling on every new PR
+
+CI lint installs the **latest** ruff with no pinned version, so a new ruff release can fail
+a PR on code it never touched (e.g. PLR0917 on an old function). Bring the repo's tooling
+up to date as part of every new PR, as its own commit:
+
+1. `pre-commit autoupdate` — bumps the ruff-pre-commit `rev`. Then rename a legacy
+   `- id: ruff` hook to `- id: ruff-check`. Do **not** copy
+   `skare3/templates/.pre-commit-config.yaml` instead; its pin can lag behind the repo's.
+2. Sync from `~/git/skare3/templates/` (pull skare3 first) — copy these over unchanged:
+   - `ruff-base.toml`
+   - `.github/workflows/python-linting.yml`
+   - `.github/workflows/python-formatting.yml`
+
+   **Never sync `ruff.toml`.** That holds the repo's own excludes and ignores and is meant
+   to differ from the template.
+3. `pre-commit run --all-files` — fix anything it reports before opening the PR. To lint
+   specific files by hand, use `ruff check --force-exclude <files>`: without
+   `--force-exclude`, files named on the command line skip the `exclude` list.
+
+If the sync changes anything, say so in the Description, since reviewers will see config
+files in the diff. If the template itself looks wrong or out of date, fix it in a skare3
+PR rather than diverging in one repo.
 
 ## Related
 
